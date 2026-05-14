@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: ugomall-product
+  profiles:
+    active: dev
+  cloud:
+    nacos:
+      server-addr: 127.0.0.1:8848
+      username: nacos
+      password: nacos
+      discovery:
+        namespace: public
+        group: UGOMALL_GROUP
+      config:
+        namespace: public
+        group: UGOMALL_GROUP
+        file-extension: yml

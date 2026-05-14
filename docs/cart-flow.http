@@ -1,0 +1,26 @@
+### 1) 加入购物车（需要登录）
+POST http://localhost:8000/cart/items
+Content-Type: application/json
+Authorization: Bearer {{access_token}}
+
+{
+  "productId": 1,
+  "quantity": 2
+}
+
+### 2) 查看当前用户购物车（需要登录）
+GET http://localhost:8000/cart/items
+Authorization: Bearer {{access_token}}
+
+### 3) 修改商品数量（需要登录）
+PUT http://localhost:8000/cart/items/1/quantity
+Content-Type: application/json
+Authorization: Bearer {{access_token}}
+
+{
+  "quantity": 5
+}
+
+### 4) 删除购物车商品（需要登录）
+DELETE http://localhost:8000/cart/items/1
+Authorization: Bearer {{access_token}}

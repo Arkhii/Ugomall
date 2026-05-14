@@ -1,0 +1,99 @@
+# 优购商城 - 本地开发环境中间件
+# 启动: docker compose -f docker/docker-compose.yml up -d
+# 停止: docker compose -f docker/docker-compose.yml down
+# 数据持久化在 ./data 目录(已通过 .gitignore 忽略)
+
+services:
+  # ============ MySQL 8 ============
+  mysql:
+    image: mysql:8.0.36
+    container_name: ugomall-mysql
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: ugomall
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123456"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============ Redis 7 ============
+  redis:
+    image: redis:7.2-alpine
+    container_name: ugomall-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --requirepass redis123456
+    volumes:
+      - ./data/redis:/data
+
+  # ============ Nacos 2.x(单机模式,内嵌 derby,仅适合本地开发) ============
+  nacos:
+    image: nacos/nacos-server:v2.3.2
+    container_name: ugomall-nacos
+    restart: unless-stopped
+    ports:
+      - "8848:8848"   # 控制台 / OpenAPI
+      - "9848:9848"   # gRPC 客户端端口
+    environment:
+      MODE: standalone
+      JVM_XMS: 512m
+      JVM_XMX: 512m
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_TOKEN: SecretKey012345678901234567890123456789012345678901234567890123456789
+      NACOS_AUTH_IDENTITY_KEY: nacos
+      NACOS_AUTH_IDENTITY_VALUE: nacos
+    volumes:
+      - ./data/nacos/logs:/home/nacos/logs
+
+  # ============ RabbitMQ(管理控制台 http://localhost:15672) ============
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: ugomall-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # 管理 UI
+    environment:
+      RABBITMQ_DEFAULT_USER: ugomall
+      RABBITMQ_DEFAULT_PASS: ugomall123456
+    volumes:
+      - ./data/rabbitmq:/var/lib/rabbitmq
+
+  # ============ Elasticsearch 8(单节点 + IK 分词需要后续自行装) ============
+  elasticsearch:
+    image: elasticsearch:8.13.4
+    container_name: ugomall-elasticsearch
+    restart: unless-stopped
+    ports:
+      - "9200:9200"
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - ./data/es:/usr/share/elasticsearch/data
+
+  # ============ Kibana(可选,调试 ES 用) ============
+  kibana:
+    image: kibana:8.13.4
+    container_name: ugomall-kibana
+    restart: unless-stopped
+    ports:
+      - "5601:5601"
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    depends_on:
+      - elasticsearch

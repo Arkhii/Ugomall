@@ -1,0 +1,22 @@
+server:
+  port: 8001
+
+spring:
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: redis123456
+      database: 1
+      timeout: 3s
+
+ugomall:
+  jwt:
+    secret: ${UGOMALL_JWT_SECRET}
+    issuer: ugomall
+    access-token-expire: 7200000      # 2h
+    refresh-token-expire: 604800000   # 7d
+
+logging:
+  level:
+    com.ugomall: debug

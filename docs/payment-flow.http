@@ -1,0 +1,45 @@
+### 1) 创建支付单（需要登录，且已先创建订单）
+POST http://localhost:8000/payment
+Content-Type: application/json
+Authorization: Bearer {{access_token}}
+
+{
+  "orderId": {{order_id}},
+  "amount": 199.80,
+  "channel": "ALIPAY"
+}
+
+> {%
+  const paymentNo = response.body?.data?.paymentNo;
+  if (paymentNo) {
+    client.global.set("payment_no", paymentNo);
+  }
+%}
+
+### 2) 查询支付单详情（支付前，状态应为 1）
+GET http://localhost:8000/payment/{{payment_no}}
+Authorization: Bearer {{access_token}}
+
+### 3) 模拟支付成功回调（第一次）
+POST http://localhost:8000/payment/{{payment_no}}/success
+Authorization: Bearer {{access_token}}
+
+### 4) 回调后再查支付单详情（状态应变为 2）
+GET http://localhost:8000/payment/{{payment_no}}
+Authorization: Bearer {{access_token}}
+
+### 5) 支付后查询订单详情（状态应变为 3：已支付）
+GET http://localhost:8000/order/{{order_id}}
+Authorization: Bearer {{access_token}}
+
+### 6) 重复回调幂等验证（第二次回调）
+POST http://localhost:8000/payment/{{payment_no}}/success
+Authorization: Bearer {{access_token}}
+
+### 7) 再次查询支付单详情（状态仍应为 2，不应回退）
+GET http://localhost:8000/payment/{{payment_no}}
+Authorization: Bearer {{access_token}}
+
+### 8) 再次查询订单详情（状态仍应为 3，不应回退）
+GET http://localhost:8000/order/{{order_id}}
+Authorization: Bearer {{access_token}}

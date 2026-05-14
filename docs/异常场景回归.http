@@ -1,0 +1,84 @@
+### 阶段09 异常场景回归脚本
+### 前置：先执行 docs/全链路联调.http 的 A1 获取 access_token
+
+### S1. 创建一个新订单（用于“取消后支付”）
+POST http://localhost:8000/order
+Content-Type: application/json
+Authorization: Bearer {{access_token}}
+
+{
+  "productId": 1,
+  "quantity": 1,
+  "unitPrice": 99.90
+}
+
+> {%
+  const orderId = response.body?.data;
+  if (orderId) {
+    client.global.set("abnormal_order_id", orderId);
+  }
+%}
+
+### S2. 取消该订单
+POST http://localhost:8000/order/{{abnormal_order_id}}/cancel
+Authorization: Bearer {{access_token}}
+
+### S3. 对已取消订单创建支付单（当前实现允许创建，仅在支付成功回调时拦截）
+POST http://localhost:8000/payment
+Content-Type: application/json
+Authorization: Bearer {{access_token}}
+
+{
+  "orderId": {{abnormal_order_id}},
+  "amount": 99.90,
+  "channel": "ALIPAY"
+}
+
+> {%
+  const paymentNo = response.body?.data?.paymentNo;
+  if (paymentNo) {
+    client.global.set("abnormal_payment_no", paymentNo);
+  }
+%}
+
+### S4. 对已取消订单触发支付成功回调（预期失败）
+POST http://localhost:8000/payment/{{abnormal_payment_no}}/success
+Authorization: Bearer {{access_token}}
+
+### S5. 查询支付单（预期仍为 status=1）
+GET http://localhost:8000/payment/{{abnormal_payment_no}}
+Authorization: Bearer {{access_token}}
+
+### S6. 创建第二个账号并登录（用于越权验证）
+POST http://localhost:8000/auth/register
+Content-Type: application/json
+
+{
+  "username": "tester2",
+  "password": "123456",
+  "nickname": "测试2号"
+}
+
+### S7. 第二账号登录
+POST http://localhost:8000/auth/login
+Content-Type: application/json
+
+{
+  "username": "tester2",
+  "password": "123456"
+}
+
+> {%
+  const accessToken2 = response.body?.data?.accessToken;
+  if (accessToken2) {
+    client.global.set("access_token_2", accessToken2);
+  }
+%}
+
+### S8. 第二账号访问第一账号订单（预期失败：订单不存在或无权限）
+GET http://localhost:8000/order/{{order_id}}
+Authorization: Bearer {{access_token_2}}
+
+### S9. 第二账号访问第一账号支付单（预期失败：payment not found）
+GET http://localhost:8000/payment/{{payment_no}}
+Authorization: Bearer {{access_token_2}}

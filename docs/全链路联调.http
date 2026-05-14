@@ -1,0 +1,120 @@
+### 阶段08 全链路联调脚本（按顺序执行）
+### 说明：
+### 1) 先确保 IDEA 已启动：user(8002) -> auth(8001) -> product(8003) -> cart(8004) -> order(8005) -> payment(8006) -> gateway(8000)
+### 2) 当前脚本通过网关 8000 验证完整业务链路
+
+### A1. 登录（获取 access_token）
+POST http://localhost:8000/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "123456"
+}
+
+> {%
+  const accessToken = response.body?.data?.accessToken;
+  if (accessToken) {
+    client.global.set("access_token", accessToken);
+  }
+%}
+
+### A2. 商品列表（公共接口）
+GET http://localhost:8000/product/public/list?pageNum=1&pageSize=10
+
+### A3. 商品详情（公共接口）
+GET http://localhost:8000/product/public/1
+
+> {%
+  const unitPrice = response.body?.data?.price;
+  if (unitPrice !== undefined && unitPrice !== null) {
+    client.global.set("unit_price", unitPrice);
+  }
+%}
+
+### A4. 加入购物车（登录态）
+POST http://localhost:8000/cart/items
+Content-Type: application/json
+Authorization: Bearer {{access_token}}
+
+{
+  "productId": 1,
+  "quantity": 2,
+  "unitPrice": {{unit_price}}
+}
+
+### A5. 查看购物车（登录态）
+GET http://localhost:8000/cart/items
+Authorization: Bearer {{access_token}}
+
+### A6. 创建订单（登录态）
+POST http://localhost:8000/order
+Content-Type: application/json
+Authorization: Bearer {{access_token}}
+
+{
+  "productId": 1,
+  "quantity": 2,
+  "unitPrice": 99.90
+}
+
+> {%
+  const orderId = response.body?.data;
+  if (orderId) {
+    client.global.set("order_id", orderId);
+  }
+%}
+
+### A7. 查询订单详情（预期 status=1）
+GET http://localhost:8000/order/{{order_id}}
+Authorization: Bearer {{access_token}}
+
+### A8. 创建支付单（登录态）
+POST http://localhost:8000/payment
+Content-Type: application/json
+Authorization: Bearer {{access_token}}
+
+{
+  "orderId": {{order_id}},
+  "amount": 199.80,
+  "channel": "ALIPAY"
+}
+
+> {%
+  const paymentNo = response.body?.data?.paymentNo;
+  if (paymentNo) {
+    client.global.set("payment_no", paymentNo);
+  }
+%}
+
+### A9. 查询支付单（预期 status=1）
+GET http://localhost:8000/payment/{{payment_no}}
+Authorization: Bearer {{access_token}}
+
+### A10. 模拟支付成功回调
+POST http://localhost:8000/payment/{{payment_no}}/success
+Authorization: Bearer {{access_token}}
+
+### A11. 再查支付单（预期 status=2）
+GET http://localhost:8000/payment/{{payment_no}}
+Authorization: Bearer {{access_token}}
+
+### A12. 再查订单（预期 status=3）
+GET http://localhost:8000/order/{{order_id}}
+Authorization: Bearer {{access_token}}
+
+### A13. 重复回调幂等验证（再次回调应成功）
+POST http://localhost:8000/payment/{{payment_no}}/success
+Authorization: Bearer {{access_token}}
+
+### A14. 幂等后查支付单（预期 status 仍为2）
+GET http://localhost:8000/payment/{{payment_no}}
+Authorization: Bearer {{access_token}}
+
+### A15. 退出登录
+POST http://localhost:8000/auth/logout
+Authorization: Bearer {{access_token}}
+
+### A16. 退出后访问受保护接口（预期 401）
+GET http://localhost:8000/cart/items
+Authorization: Bearer {{access_token}}

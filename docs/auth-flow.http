@@ -1,0 +1,44 @@
+### 1) 注册
+POST http://localhost:8000/auth/register
+Content-Type: application/json
+
+{
+  "username": "test002",
+  "password": "123456",
+  "nickname": "test-user-002"
+}
+
+### 2) 登录（自动保存 access/refresh token 到全局变量）
+POST http://localhost:8000/auth/login
+Content-Type: application/json
+
+{
+  "username": "test002",
+  "password": "123456"
+}
+
+> {%
+  const data = response.body?.data || {};
+  if (data.accessToken) {
+    client.global.set("access_token", data.accessToken);
+  }
+  if (data.refreshToken) {
+    client.global.set("refresh_token", data.refreshToken);
+  }
+%}
+
+### 3) 刷新令牌
+POST http://localhost:8000/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refresh_token}}"
+}
+
+### 4) 退出登录
+POST http://localhost:8000/auth/logout
+Authorization: Bearer {{access_token}}
+
+### 5) 访问受保护接口（退出后预期 401）
+GET http://localhost:8000/user/test
+Authorization: Bearer {{access_token}}

@@ -1,0 +1,23 @@
+### 1) 新增商品（需登录后使用有效 access token）
+POST http://localhost:8000/product/admin
+Content-Type: application/json
+Authorization: Bearer {{access_token}}
+
+{
+  "name": "测试商品A",
+  "price": 99.90,
+  "stock": 20
+}
+
+> {%
+  const productId = response.body?.data;
+  if (productId) {
+    client.global.set("product_id", productId);
+  }
+%}
+
+### 2) 公共商品列表（无需登录）
+GET http://localhost:8000/product/public/list?pageNum=1&pageSize=10
+
+### 3) 公共商品详情（无需登录）
+GET http://localhost:8000/product/public/{{product_id}}

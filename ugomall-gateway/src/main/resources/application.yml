@@ -1,0 +1,75 @@
+server:
+  port: 8000
+
+spring:
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: redis123456
+      database: 1
+      timeout: 3s
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          # 关闭基于服务名的自动路由,所有路由显式声明,避免暴露内部服务
+          enabled: false
+      routes:
+        - id: ugomall-auth
+          uri: lb://ugomall-auth
+          predicates:
+            - Path=/auth/**
+        - id: ugomall-user
+          uri: lb://ugomall-user
+          predicates:
+            - Path=/user/**
+        - id: ugomall-product
+          uri: lb://ugomall-product
+          predicates:
+            - Path=/product/**
+        - id: ugomall-cart
+          uri: lb://ugomall-cart
+          predicates:
+            - Path=/cart/**
+        - id: ugomall-order
+          uri: lb://ugomall-order
+          predicates:
+            - Path=/order/**
+        - id: ugomall-payment
+          uri: lb://ugomall-payment
+          predicates:
+            - Path=/payment/**
+        - id: ugomall-search
+          uri: lb://ugomall-search
+          predicates:
+            - Path=/search/**
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
+
+# 网关鉴权白名单(无需登录即可访问的路径)
+ugomall:
+  jwt:
+    secret: ${UGOMALL_JWT_SECRET}
+    issuer: ugomall
+  gateway:
+    auth:
+      whitelist:
+        - /auth/login
+        - /auth/register
+        - /auth/refresh
+        - /auth/captcha
+        - /product/public/**
+        - /search/public/**
+        - /actuator/**
+
+logging:
+  level:
+    org.springframework.cloud.gateway: info
+    com.ugomall: debug

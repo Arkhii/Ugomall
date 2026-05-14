@@ -1,0 +1,29 @@
+### 1) 创建订单（需要登录）
+POST http://localhost:8000/order
+Content-Type: application/json
+Authorization: Bearer {{access_token}}
+
+{
+  "productId": 1,
+  "quantity": 2,
+  "unitPrice": 99.90
+}
+
+> {%
+  const orderId = response.body?.data;
+  if (orderId) {
+    client.global.set("order_id", orderId);
+  }
+%}
+
+### 2) 查询订单详情（需要登录）
+GET http://localhost:8000/order/{{order_id}}
+Authorization: Bearer {{access_token}}
+
+### 3) 取消订单（需要登录）
+POST http://localhost:8000/order/{{order_id}}/cancel
+Authorization: Bearer {{access_token}}
+
+### 4) 取消后再查详情（状态应变更为 2）
+GET http://localhost:8000/order/{{order_id}}
+Authorization: Bearer {{access_token}}
